@@ -1,23 +1,39 @@
 <script setup>
+/**
+ * =============================================================================
+ * Halaman Indeks Resep (Post/Index.vue) - Dapur Kita
+ * =============================================================================
+ * Menampilkan katalog lengkap resep dengan live search, filter multi-kategori,
+ * filter tingkat kesulitan, filter resep cepat (<= 40 menit), filter resep milik
+ * saya, serta sorting dinamis (Terbaru, Tercepat, Abjad A-Z).
+ */
 import RecipeCard from '@/Components/RecipeCard.vue';
 import Layout from '../../Layouts/App.vue';
 import { computed, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 
+// -----------------------------------------------------------------------------
+// PROPS (Data yang diterima dari PostController@index via Inertia)
+// -----------------------------------------------------------------------------
 const props = defineProps({
+    // Daftar semua resep masakan
     posts: {
         type: Array,
         default: () => [],
     },
+    // Daftar nama kategori unik
     categories: {
         type: Array,
         default: () => [],
     },
+    // Jumlah resep per kategori
     categoryCounts: {
         type: Object,
         default: () => ({}),
     },
+    // Status apakah user berhak menambah resep baru (sudah login)
     can_create: Boolean,
+    // Statistik ringkasan koleksi resep
     stats: {
         type: Object,
         default: () => ({
@@ -28,6 +44,7 @@ const props = defineProps({
             myCount: 0,
         }),
     },
+    // Filter awal dari query string URL
     filters: {
         type: Object,
         default: () => ({
@@ -40,14 +57,19 @@ const props = defineProps({
     },
 });
 
+// Mengambil sesi user login dari shared props
 const page = usePage();
 const user = computed(() => page.props.auth.user);
 
+// Daftar pilihan kategori dengan opsi 'Semua' di awal
 const validCategories = computed(() => ['Semua', ...props.categories]);
 const initialCategory = validCategories.value.includes(props.filters?.category)
     ? props.filters.category
     : 'Semua';
 
+// -----------------------------------------------------------------------------
+// STATE REAKTIF FILTER & PENCARIAN
+// -----------------------------------------------------------------------------
 const search = ref(props.filters?.q || '');
 const activeCategory = ref(initialCategory);
 const activeDifficulty = ref(['Semua', 'Mudah', 'Sedang', 'Sulit'].includes(props.filters?.difficulty) ? props.filters.difficulty : 'Semua');
@@ -55,6 +77,7 @@ const quickOnly = ref(!!props.filters?.quick);
 const mineOnly = ref(!!props.filters?.mine && !!user.value);
 const sortBy = ref('latest');
 
+// Mendeteksi apakah ada penyaringan kriteria yang aktif
 const hasActiveFilter = computed(() => {
     return search.value.trim() !== '' ||
         activeCategory.value !== 'Semua' ||
@@ -63,6 +86,9 @@ const hasActiveFilter = computed(() => {
         mineOnly.value;
 });
 
+// -----------------------------------------------------------------------------
+// PROSES FILTERING & SORTING DI SISI KLIEN (INSTAN TANPA RELOAD)
+// -----------------------------------------------------------------------------
 const filteredPosts = computed(() => {
     const query = search.value.trim().toLowerCase();
 
@@ -76,6 +102,7 @@ const filteredPosts = computed(() => {
         return matchesCategory && matchesDifficulty && matchesQuick && matchesMine && matchesSearch;
     });
 
+    // Pengurutan berdasarkan kriteria yang dipilih user
     if (sortBy.value === 'fastest') {
         return [...list].sort((a, b) => (a.cooking_time || 999) - (b.cooking_time || 999));
     }
@@ -85,6 +112,7 @@ const filteredPosts = computed(() => {
     return list;
 });
 
+// Mereset semua nilai filter ke kondisi default
 function resetFilters() {
     search.value = '';
     activeCategory.value = 'Semua';
@@ -94,6 +122,7 @@ function resetFilters() {
     sortBy.value = 'latest';
 }
 
+// Konfirmasi dan eksekusi penghapusan resep
 function deleteRecipe(id) {
     if (confirm('Hapus resep ini dari koleksi Dapur Kita?')) {
         router.delete(`/posts/${id}`);

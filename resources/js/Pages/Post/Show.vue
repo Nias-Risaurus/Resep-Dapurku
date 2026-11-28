@@ -1,27 +1,45 @@
 <script setup>
+/**
+ * =============================================================================
+ * Halaman Detail Resep (Post/Show.vue) - Dapur Kita
+ * =============================================================================
+ * Menyajikan pendamping memasak interaktif (interactive cooking companion):
+ * 1. Servings Scaler: kalkulasi otomatis takaran bahan saat jumlah porsi diubah.
+ * 2. Interactive Checklist: coret bahan dan centang langkah masak yang sudah selesai.
+ * 3. Cooking Timer: timer countdown otomatis berbasis estimasi waktu masak resep.
+ * 4. Resep Terkait: rekomendasi resep dalam kategori sajian yang serupa.
+ */
 import RecipeCard from '@/Components/RecipeCard.vue'
 import Layout from '../../Layouts/App.vue'
 import { Head, Link } from '@inertiajs/vue3'
 import { ref, computed, onUnmounted } from 'vue'
 
+// -----------------------------------------------------------------------------
+// PROPS (Data yang diterima dari PostController@show via Inertia)
+// -----------------------------------------------------------------------------
 const props = defineProps({
-    post: Object,
-    can_edit: Boolean,
-    related: Array,
+    post: Object,        // Objek data resep lengkap
+    can_edit: Boolean,   // Hak akses apakah user berhak mengedit/menghapus resep ini
+    related: Array,      // Rekomendasi resep terkait dalam kategori yang sama
 })
 
+// Porsi dasar dari data resep dan porsi reaktif yang bisa disesuaikan pengguna
 const baseServings = computed(() => Number(props.post.servings) || 4)
 const currentServings = ref(baseServings.value)
 
+// Memisahkan teks bahan per baris
 const ingredients = computed(() => {
     return props.post.ingredients?.split('\n').filter(Boolean) || []
 })
 
+// Memisahkan teks instruksi langkah memasak per baris
 const steps = computed(() => {
     return props.post.steps?.split('\n').filter(Boolean) || []
 })
 
-// Interactive Checklist
+// =============================================================================
+// CHECKLIST BAHAN & LANGKAH MEMASAK INTERAKTIF
+// =============================================================================
 const checkedIngredients = ref(new Set())
 function toggleIngredient(index) {
     if (checkedIngredients.value.has(index)) {
@@ -41,7 +59,9 @@ function toggleStep(index) {
     }
 }
 
-// Servings Scaler
+// =============================================================================
+// PENYESUAI TAKARAN BAHAN BERDASARKAN JUMLAH PORSI (SERVINGS SCALER)
+// =============================================================================
 function adjustServings(delta) {
     const next = currentServings.value + delta
     if (next >= 1 && next <= 50) {
@@ -49,6 +69,11 @@ function adjustServings(delta) {
     }
 }
 
+/**
+ * Menghitung ulang angka takaran pada bahan makanan secara proporsional.
+ * Contoh: "2 sendok makan kecap" untuk 4 porsi, jika dinaikkan ke 6 porsi
+ * maka angka "2" otomatis diskalakan menjadi "3".
+ */
 function scaleIngredient(line) {
     if (!line) return ''
     const ratio = currentServings.value / baseServings.value
@@ -67,7 +92,9 @@ function scaleIngredient(line) {
     })
 }
 
-// Cooking Timer
+// =============================================================================
+// TIMER HITUNG MUNDUR MEMASAK (COOKING TIMER)
+// =============================================================================
 const initialSeconds = computed(() => (Number(props.post.cooking_time) || 30) * 60)
 const timerSeconds = ref(initialSeconds.value)
 const isTimerRunning = ref(false)

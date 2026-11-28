@@ -6,15 +6,35 @@ use App\Models\Post;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
+/*
+|--------------------------------------------------------------------------
+| Web Routes - Aplikasi Resep "Dapur Kita"
+|--------------------------------------------------------------------------
+| File ini mendefinisikan seluruh rute web aplikasi Dapur Kita.
+| Menggunakan Laravel Breeze dengan stack Inertia.js + Vue 3.
+|
+*/
+
+// =========================================================================
+// 1. LANDING PAGE & DASHBOARD PUBLIK
+// =========================================================================
+/**
+ * Rute Halaman Utama (Landing Page)
+ * Menampilkan hero spotlight carousel, kategori bento masakan Nusantara,
+ * metrik ringkasan dapur, serta eksplorasi resep interaktif.
+ */
 Route::get('/', function () {
+    // Mengambil semua resep terbaru beserta relasi pembuatnya (user)
     $allPosts = Post::with('user:id,name')
         ->latest()
         ->get()
         ->map(function ($post) {
+            // Tandai apakah pengguna yang sedang login berhak mengedit resep ini
             $post->can_edit = auth()->check() && (auth()->id() === $post->user_id || is_null($post->user_id));
             return $post;
         });
 
+    // Metadata visual untuk kartu kategori di section Bento Grid
     $categoryMeta = [
         'Makanan Berat' => [
             'subtitle' => 'Hidangan utama kaya rempah Nusantara untuk meja makan keluarga.',
@@ -30,6 +50,7 @@ Route::get('/', function () {
         ],
     ];
 
+    // Rekapitulasi per kategori: jumlah resep, rata-rata waktu masak, dan sampel foto
     $categorySummaries = $allPosts
         ->filter(fn ($post) => !empty($post->category))
         ->groupBy('category')
@@ -51,7 +72,7 @@ Route::get('/', function () {
         })
         ->values();
 
-    // Pick a diverse set of up to 4 spotlight recipes (prioritizing one per category with images)
+    // Memilih hingga 4 resep spotlight unggulan untuk slider carousel di bagian Hero
     $spotlightPosts = collect();
     foreach ($categorySummaries as $summary) {
         $pick = $allPosts->first(fn ($p) => $p->category === $summary['name'] && !empty($p->image));
@@ -68,6 +89,7 @@ Route::get('/', function () {
         }
     }
 
+    // Render halaman Landing melalui Inertia.js dengan data yang sudah disiapkan
     return Inertia::render('Landing', [
         'featuredPosts' => $allPosts->take(6)->values(),
         'recipes' => $allPosts->values(),
@@ -86,26 +108,50 @@ Route::get('/', function () {
     ]);
 })->name('landing');
 
+// =========================================================================
+// 2. DASHBOARD REDIRECT (SETELAH LOGIN)
+// =========================================================================
+/**
+ * Rute Dashboard default dari Breeze
+ * Diarahkan langsung ke halaman daftar resep utama agar chef bisa langsung melihat koleksi.
+ */
 Route::get('/dashboard', function () {
     return redirect()->route('posts.index');
 })->middleware(['auth'])->name('dashboard');
 
-// Public recipe browsing
+// =========================================================================
+// 3. EKSPLORASI RESEP PUBLIK
+// =========================================================================
+// Menampilkan seluruh katalog resep dengan fitur filter, pencarian, dan sorting
 Route::get('/posts', [PostController::class, 'index'])->name('posts.index');
 
+// =========================================================================
+// 4. MANAJEMEN RESEP & PROFIL (MEMBUTUHKAN LOGIN / AUTHENTICATION)
+// =========================================================================
 Route::middleware('auth')->group(function () {
+    // Form tambah resep baru
     Route::get('/posts/create', [PostController::class, 'create'])->name('posts.create');
+    // Proses simpan resep baru
     Route::post('/posts', [PostController::class, 'store'])->name('posts.store');
+    // Form ubah resep yang sudah ada
     Route::get('/posts/{post}/edit', [PostController::class, 'edit'])->name('posts.edit');
+    // Proses pembaruan data resep
     Route::put('/posts/{post}', [PostController::class, 'update'])->name('posts.update');
+    // Proses hapus resep dari koleksi
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');
 
+    // Pengaturan Akun & Profil Pengguna (Laravel Breeze)
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-// Detail route placed after /posts/create
+// =========================================================================
+// 5. DETAIL RESEP PUBLIK
+// =========================================================================
+// Rute detail diletakkan setelah /posts/create agar parameter {post} tidak bertabrakan dengan keyword 'create'
 Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show');
 
+// Rute otentikasi bawaan Laravel Breeze (Login, Register, Logout, Reset Password)
 require __DIR__.'/auth.php';
+

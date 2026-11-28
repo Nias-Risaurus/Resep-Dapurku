@@ -1,16 +1,33 @@
 <script setup>
+/**
+ * =============================================================================
+ * Komponen Kartu Resep (RecipeCard.vue) - Dapur Kita
+ * =============================================================================
+ * Komponen modular (reusable) untuk menampilkan pratinjau resep dalam format kartu:
+ * - Menampilkan cover foto resep dengan gracefully fallback jika foto tidak tersedia / error.
+ * - Menampilkan badge kategori & badge tingkat kesulitan masakan.
+ * - Menampilkan metadata waktu masak & estimasi porsi.
+ * - Menampilkan judul dan ringkasan cuplikan resep (excerpt).
+ * - Tombol aksi pintas (edit & hapus) jika resep milik user login.
+ */
 import { Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+// -----------------------------------------------------------------------------
+// PROPS & EMITS
+// -----------------------------------------------------------------------------
 const props = defineProps({
+    // Objek data resep
     post: {
         type: Object,
         required: true,
     },
+    // Apakah tombol aksi (edit/hapus) perlu ditampilkan di kartu
     showTools: {
         type: Boolean,
         default: false,
     },
+    // Batas karakter untuk cuplikan ringkasan
     excerptLimit: {
         type: Number,
         default: 96,
@@ -19,15 +36,19 @@ const props = defineProps({
 
 const emit = defineEmits(['delete']);
 
+// State jika foto gagal di-load oleh browser
 const imgFailed = ref(false);
 
+// Menentukan apakah gambar valid dan dapat ditampilkan
 const hasImage = computed(() => !!props.post.image && !imgFailed.value);
 
+// Cuplikan teks singkat deskripsi resep
 const excerpt = computed(() => {
     const text = props.post.description || props.post.content || 'Resep rumahan pilihan dari dapur Nusantara.';
     return text.length > props.excerptLimit ? `${text.slice(0, props.excerptLimit).trim()}...` : text;
 });
 
+// Kelas styling badge tingkat kesulitan (Mudah, Sedang, Sulit)
 const difficultyClass = computed(() => {
     const level = (props.post.difficulty || 'Rumahan').toLowerCase();
     if (level === 'mudah') return 'badge--mudah';

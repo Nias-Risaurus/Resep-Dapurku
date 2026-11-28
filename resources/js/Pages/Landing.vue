@@ -1,35 +1,56 @@
 <script setup>
+/**
+ * =============================================================================
+ * Halaman Utama (Landing.vue) - Aplikasi Dapur Kita
+ * =============================================================================
+ * Menampilkan tampilan beranda interaktif yang memadukan:
+ * 1. Hero Spotlight Carousel resep unggulan dengan thumbnail & auto-rotation.
+ * 2. Form pencarian cepat & quick category chips.
+ * 3. Ringkasan metrik dapur (KPI Card) masakan Nusantara.
+ * 4. Bento Grid kategori masakan khas Indonesia (Makanan Berat, Jajanan, Minuman).
+ * 5. Live Recipe Explorer lengkap dengan filter kategori, tingkat kesulitan, dan resep cepat.
+ */
 import RecipeCard from '@/Components/RecipeCard.vue';
 import SiteFooter from '@/Components/SiteFooter.vue';
 import SiteNav from '@/Components/SiteNav.vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
+// -----------------------------------------------------------------------------
+// PROPS (Data yang diterima dari backend Laravel via Inertia)
+// -----------------------------------------------------------------------------
 const props = defineProps({
+    // 6 resep unggulan awal
     featuredPosts: {
         type: Array,
         default: () => [],
     },
+    // Seluruh daftar resep untuk live explorer
     recipes: {
         type: Array,
         default: () => [],
     },
+    // Resep terpilih untuk slider hero carousel
     spotlightPosts: {
         type: Array,
         default: () => [],
     },
+    // Ringkasan per kategori untuk bento grid
     categorySummaries: {
         type: Array,
         default: () => [],
     },
+    // Total resep di database
     totalPosts: {
         type: Number,
         default: 0,
     },
+    // Total kategori aktif
     totalCategories: {
         type: Number,
         default: 0,
     },
+    // Statistik lengkap dapur (total, resep cepat, resep mudah, resep saya)
     stats: {
         type: Object,
         default: () => ({
@@ -43,34 +64,43 @@ const props = defineProps({
     },
 });
 
+// Mengambil sesi user login dari shared props Inertia Breeze
 const page = usePage();
 const user = computed(() => page.props.auth.user);
 const authed = computed(() => !!user.value);
 
+// Koleksi resep gabungan untuk konsistensi fallback
 const allRecipes = computed(() => (props.recipes?.length ? props.recipes : props.featuredPosts));
 const spotlights = computed(() => (props.spotlightPosts?.length ? props.spotlightPosts : allRecipes.value.slice(0, 4)));
 
-// Interactive Spotlight Carousel
+// =============================================================================
+// LOGIKA HERO SPOTLIGHT CAROUSEL (ROTASI OTOMATIS & NAVIGASI)
+// =============================================================================
 const activeSpotlightIdx = ref(0);
 const spotlightPaused = ref(false);
 let spotlightTimer = null;
 
+// Mengambil resep aktif pada carousel saat ini
 const activeSpotlight = computed(() => spotlights.value[activeSpotlightIdx.value] || null);
 
+// Berpindah langsung ke slide tertentu berdasarkan thumbnail klik
 function selectSpotlight(index) {
     activeSpotlightIdx.value = index;
 }
 
+// Berpindah ke slide berikutnya (looping)
 function nextSpotlight() {
     if (spotlights.value.length <= 1) return;
     activeSpotlightIdx.value = (activeSpotlightIdx.value + 1) % spotlights.value.length;
 }
 
+// Berpindah ke slide sebelumnya
 function prevSpotlight() {
     if (spotlights.value.length <= 1) return;
     activeSpotlightIdx.value = (activeSpotlightIdx.value - 1 + spotlights.value.length) % spotlights.value.length;
 }
 
+// Mengaktifkan timer perputaran otomatis carousel setiap 6.5 detik
 onMounted(() => {
     if (spotlights.value.length > 1) {
         spotlightTimer = setInterval(() => {
@@ -81,17 +111,21 @@ onMounted(() => {
     }
 });
 
+// Membersihkan timer saat komponen dihancurkan (mencegah memory leak)
 onUnmounted(() => {
     if (spotlightTimer) clearInterval(spotlightTimer);
 });
 
-// Interactive Explorer Filters
+// =============================================================================
+// LOGIKA EKSPLORER RESEP & LIVE FILTERING
+// =============================================================================
 const searchQuery = ref('');
 const activeCategory = ref('Semua');
 const activeDifficulty = ref('Semua');
 const quickOnly = ref(false);
 const showAllFiltered = ref(false);
 
+// Menandai jika ada filter aktif selain kondisi default
 const hasActiveFilter = computed(() => {
     return searchQuery.value.trim() !== '' ||
         activeCategory.value !== 'Semua' ||
@@ -99,6 +133,7 @@ const hasActiveFilter = computed(() => {
         quickOnly.value;
 });
 
+// Menghitung resep yang cocok dengan kriteria pencarian dan filter pengguna
 const filteredRecipes = computed(() => {
     const query = searchQuery.value.trim().toLowerCase();
 
@@ -112,6 +147,7 @@ const filteredRecipes = computed(() => {
     });
 });
 
+// Mengatur batasan resep yang ditampilkan pada landing page (pagination visual)
 const visibleRecipes = computed(() => {
     if (showAllFiltered.value || hasActiveFilter.value) {
         return filteredRecipes.value.slice(0, showAllFiltered.value ? 24 : 9);
@@ -119,6 +155,7 @@ const visibleRecipes = computed(() => {
     return filteredRecipes.value.slice(0, 6);
 });
 
+// Menggulir tampilan secara halus menuju bagian katalog resep
 function scrollToExplorer() {
     const el = document.getElementById('jelajah-resep');
     if (el) {
@@ -126,11 +163,13 @@ function scrollToExplorer() {
     }
 }
 
+// Memilih kategori cepat dari Bento Grid atau Hero Chips
 function applyCategory(category) {
     activeCategory.value = category;
     scrollToExplorer();
 }
 
+// Tombol filter cepat untuk resep hemat waktu atau ramah pemula
 function applyQuickFilter(type) {
     if (type === 'quick') {
         quickOnly.value = !quickOnly.value;
@@ -140,6 +179,7 @@ function applyQuickFilter(type) {
     scrollToExplorer();
 }
 
+// Mengembalikan seluruh filter ke kondisi awal
 function resetFilters() {
     searchQuery.value = '';
     activeCategory.value = 'Semua';
@@ -148,16 +188,19 @@ function resetFilters() {
     showAllFiltered.value = false;
 }
 
+// Aksi tombol cari pada hero banner
 function handleHeroSearch() {
     scrollToExplorer();
 }
 
+// Menghapus resep dari landing page dengan konfirmasi
 function deleteRecipe(id) {
     if (confirm('Hapus resep ini dari koleksi Dapur Kita?')) {
         router.delete(`/posts/${id}`, { preserveScroll: true });
     }
 }
 
+// Memotong deskripsi resep agar rapi pada spotlight hero
 function shortSpotlightDesc(post) {
     const text = post?.description || post?.content || 'Resep rumahan pilihan dari dapur Nusantara.';
     return text.length > 108 ? `${text.slice(0, 108).trim()}...` : text;
@@ -170,7 +213,7 @@ function shortSpotlightDesc(post) {
         <SiteNav />
 
         <main class="page-container page-container--landing">
-            <!-- Personalized Welcome Strip for Authenticated Chefs -->
+            <!-- 1. PERSONALIZED WELCOME STRIP (KHUSUS PENGGUNA TERAUTENTIKASI) -->
             <div v-if="authed" class="chef-banner">
                 <div class="chef-banner__info">
                     <span class="chef-banner__avatar" aria-hidden="true">{{ user.name.slice(0, 1).toUpperCase() }}</span>
